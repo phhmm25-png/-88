@@ -21,13 +21,15 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Setup Expo & EAS
+      - name: Install EAS CLI
+        run: npm install -g eas-cli
+
+      - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
           expo-cache: true
 
       - name: Build Android APK
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx eas-cli build --platform android --profile preview --non-interactive
+        run: eas build --platform android --profile preview --non-interactive
