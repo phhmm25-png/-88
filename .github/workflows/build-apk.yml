@@ -32,4 +32,6 @@ jobs:
       - name: Build Android APK
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: eas build --platform android --profile preview --non-interactive
+        run: |
+          eas init --account ali7690 --non-interactive --force
+          eas build --platform android --profile preview --non-interactive
