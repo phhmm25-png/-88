@@ -33,5 +33,6 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          npx expo install expo-asset
           eas init --account ali7690 --non-interactive --force
           eas build --platform android --profile preview --non-interactive
