@@ -33,6 +33,21 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx expo install expo-asset
+          npx expo install expo-asset expo-build-properties
+          node -e '
+            const fs = require("fs");
+            const appJsonPath = "app.json";
+            const raw = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
+            const expo = raw.expo || raw;
+            expo.plugins = expo.plugins || [];
+            const hasBuildProps = expo.plugins.some(p => Array.isArray(p) && p[0] === "expo-build-properties");
+            if (!hasBuildProps) {
+              expo.plugins.push([
+                "expo-build-properties",
+                { android: { kotlinVersion: "1.9.25" } }
+              ]);
+            }
+            fs.writeFileSync(appJsonPath, JSON.stringify(raw, null, 2));
+          '
           eas init --account ali7690 --non-interactive --force
           eas build --platform android --profile preview --non-interactive
