@@ -1,78 +1,46 @@
-import React, { useEffect, useState } from "react";
+name: Build Android APK
 
-const AUTH_EMAIL_KEY = "subora_user_email";
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
-// دالة مساعدة لتوليد مفتاح تخزين خاص بكل إيميل حتى تتزامن بيانات كل حساب وحدها
-export function getUserStorageKey(email: string, suffix: string) {
-  const cleanEmail = email.trim().toLowerCase();
-  return `subora_${cleanEmail}_${suffix}`;
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-export function EmailGate({
-  onAuthenticated,
-}: {
-  onAuthenticated: (email: string) => void;
-}) {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = email.trim().toLowerCase();
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
 
-    if (!trimmed || !trimmed.includes("@") || !trimmed.includes(".")) {
-      setError("اكتب إيميل صحيح حتى تكدر تدخل وتزامن المشتركين");
-      return;
-    }
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
 
-    try {
-      localStorage.setItem(AUTH_EMAIL_KEY, trimmed);
-      // تهيئة قائمة مشتركين فارغة إذا كان هذا أول دخول لهذا الإيميل
-      const subscribersKey = getUserStorageKey(trimmed, "subscribers");
-      if (!localStorage.getItem(subscribersKey)) {
-        localStorage.setItem(subscribersKey, JSON.stringify([]));
-      }
-    } catch {
-      // تجاهل خطأ التخزين إذا لم يكن متاحاً
-    }
+      - name: Install dependencies
+        run: npm ci
 
-    setError("");
-    onAuthenticated(trimmed);
-  };
+      - name: Build web app
+        run: npm run build
 
-  return (
-    <div className="min-h-screen flex items-center justify-center p-4" dir="rtl">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-2xl border p-6 space-y-4"
-      >
-        <h1 className="text-xl font-bold">تسجيل الدخول إلى Subora</h1>
-        <p className="text-sm opacity-80">
-          سجّل إيميلك أولاً حتى نبدأ صفحة نظيفة ونربط مزامنة المشتركين بحسابك.
-        </p>
+      - name: Sync Capacitor Android
+        run: npx cap sync android
 
-        <div className="space-y-1">
-          <label className="block text-sm font-medium">البريد الإلكتروني</label>
-          <input
-            type="email"
-            dir="ltr"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@example.com"
-            className="w-full rounded-xl border px-3 py-2 text-left"
-            required
-          />
-        </div>
+      - name: Build Debug APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        <button
-          type="submit"
-          className="w-full rounded-xl py-2.5 font-semibold border"
-        >
-          دخول وبدء المزامنة
-        </button>
-      </form>
-    </div>
-  );
-}
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: subora-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
