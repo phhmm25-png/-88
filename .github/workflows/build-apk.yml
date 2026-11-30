@@ -29,134 +29,45 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Prebuild Android project
-        run: npx expo prebuild --platform android --no-install
+      - name: Generate clean Android project
+        run: npx expo prebuild --clean --platform android --no-install
 
-      - name: Fix Android SDK and Kotlin configuration
+      - name: Configure standalone Debug APK
         run: |
           node <<'EOF'
           const fs = require("fs");
 
-          const values = {
-            "android.compileSdkVersion": "35",
-            "android.targetSdkVersion": "35",
-            "android.minSdkVersion": "24",
-            "android.buildToolsVersion": "35.0.0",
-            "android.kotlinVersion": "1.9.25",
-            "compileSdkVersion": "35",
-            "targetSdkVersion": "35",
-            "minSdkVersion": "24",
-            "buildToolsVersion": "35.0.0",
-            "kotlinVersion": "1.9.25"
-          };
+          const file = "android/app/build.gradle";
 
-          function updateProperties(file) {
-            if (!fs.existsSync(file)) return;
-
-            let content = fs.readFileSync(file, "utf8");
-
-            for (const [key, value] of Object.entries(values)) {
-              const regex = new RegExp(
-                "^\\s*" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
-                "\\s*=.*$",
-                "m"
-              );
-
-              if (regex.test(content)) {
-                content = content.replace(regex, `${key}=${value}`);
-              } else {
-                content += `\n${key}=${value}`;
-              }
-            }
-
-            fs.writeFileSync(file, content + "\n");
+          if (!fs.existsSync(file)) {
+            throw new Error("Android app/build.gradle not found");
           }
 
-          updateProperties("android/gradle.properties");
-          updateProperties(
-            "node_modules/expo-modules-core/android/gradle.properties"
-          );
+          let content = fs.readFileSync(file, "utf8");
 
-          const rootFile = "android/build.gradle";
-
-          if (fs.existsSync(rootFile)) {
-            let root = fs.readFileSync(rootFile, "utf8");
-
-            root += `
-
-          // Android SDK configuration
-          ext.compileSdkVersion = 35
-          ext.targetSdkVersion = 35
-          ext.minSdkVersion = 24
-          ext.buildToolsVersion = "35.0.0"
-          ext.kotlinVersion = "1.9.25"
-
-          `;
-
-            fs.writeFileSync(rootFile, root);
+          if (!/react\s*\{/.test(content)) {
+            throw new Error("React Gradle configuration not found");
           }
 
-          const appFile = "android/app/build.gradle";
-
-          if (fs.existsSync(appFile)) {
-            let app = fs.readFileSync(appFile, "utf8");
-
-            if (!/compileSdkVersion\s+/.test(app)) {
-              app = app.replace(
-                /android\s*\{/,
-                match => match + "\n    compileSdkVersion 35\n"
-              );
-            }
-
-            fs.writeFileSync(appFile, app);
+          if (!/debuggableVariants\s*=/.test(content)) {
+            content = content.replace(
+              /react\s*\{/,
+              match => match + "\n    debuggableVariants = []"
+            );
           }
 
-          console.log("Android SDK configuration updated.");
+          fs.writeFileSync(file, content);
+
+          console.log("Standalone APK configuration completed.");
           EOF
 
-      - name: Create standalone JS bundle
-        run: |
-          npm install --no-save expo-asset
-          mkdir -p android/app/src/main/assets
-          mkdir -p android/app/src/main/res
-
-          npx expo export \
-            --platform android \
-            --output-dir /tmp/subora-export
-
-          BUNDLE_PATH=$(find /tmp/subora-export \
-            -type f \( -name "*.hbc" -o -name "*.js" \) \
-            | grep -E "bundles|index" | head -n 1)
-
-          if [ -z "$BUNDLE_PATH" ]; then
-            BUNDLE_PATH=$(find /tmp/subora-export \
-              -type f \( -name "*.hbc" -o -name "*.js" \) \
-              | head -n 1)
-          fi
-
-          if [ -z "$BUNDLE_PATH" ]; then
-            echo "ERROR: JavaScript bundle not found"
-            exit 1
-          fi
-
-          cp "$BUNDLE_PATH" \
-            android/app/src/main/assets/index.android.bundle
-
-          if [ -d "/tmp/subora-export/assets" ]; then
-            cp -r /tmp/subora-export/assets/. \
-              android/app/src/main/res/ 2>/dev/null || true
-          fi
-
-      - name: Build Debug APK
+      - name: Build Android APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug \
-            -PkotlinVersion=1.9.25 \
-            --no-daemon
+          ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK artifact
-        if: success()
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RO-Subscribers-APK
