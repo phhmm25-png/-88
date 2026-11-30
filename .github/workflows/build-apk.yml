@@ -31,10 +31,11 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Configure Kotlin 1.9.25 and Compose flag
+      - name: Configure Kotlin 1.9.25 and Expo Gradle fixes
         run: |
           node - <<'EOF'
           const fs = require("fs");
+          const path = require("path");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
@@ -73,15 +74,33 @@ jobs:
           const corePluginPath = "node_modules/expo-modules-core/android/ExpoModuleCorePlugin.gradle";
           if (fs.existsSync(corePluginPath)) {
             let cp = fs.readFileSync(corePluginPath, "utf8");
-            cp = cp.replace(
-              /from\s+components\.release/g,
-              "from components.findByName(\"release\") ?: components.findByName(\"default\")"
-            );
-            cp = cp.replace(
-              /components\.release/g,
-              "components.findByName(\"release\")"
-            );
+            cp = cp.replace(/^\s*from\s+components\.release\s*$/gm, "// from components.release");
+            cp = cp.replace(/components\.release/g, "components.findByName(\"release\")");
             fs.writeFileSync(corePluginPath, cp);
+          }
+
+          const settingsPath = "android/settings.gradle";
+          if (fs.existsSync(settingsPath)) {
+            let sg = fs.readFileSync(settingsPath, "utf8");
+            const pluginDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
+            if (!sg.includes("expo-module-gradle-plugin")) {
+              const snippet = [
+                "",
+                "gradle.settingsEvaluated { settings ->",
+                "  settings.pluginManagement {",
+                "    repositories {",
+                "      gradlePluginPortal()",
+                "      google()",
+                "      mavenCentral()",
+                "      flatDir { dirs '" + pluginDir + "' }",
+                "    }",
+                "  }",
+                "}",
+                ""
+              ].join("\n");
+              sg = snippet + sg;
+              fs.writeFileSync(settingsPath, sg);
+            }
           }
           EOF
 
