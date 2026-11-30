@@ -46,33 +46,43 @@ jobs:
             } else {
               props = props.replace(/^(\s*kotlinVersion\s*=).*/gm, "$11.9.25");
             }
+            if (!/^\s*compileSdkVersion\s*=/m.test(props)) {
+              props += "compileSdkVersion=35\ntargetSdkVersion=35\nminSdkVersion=24\nbuildToolsVersion=35.0.0\n";
+            }
             fs.writeFileSync(propsPath, props);
           }
 
-          const sdkExt = [
+          const rootExt = [
             "ext {",
-            "  compileSdkVersion = 35",
-            "  targetSdkVersion = 35",
-            "  minSdkVersion = 24",
-            "  buildToolsVersion = \"35.0.0\"",
-            "  kotlinVersion = \"1.9.25\"",
+            "  buildToolsVersion = (findProperty('buildToolsVersion') ?: '35.0.0').toString()",
+            "  minSdkVersion = (findProperty('minSdkVersion') ?: 24) as Integer",
+            "  compileSdkVersion = (findProperty('compileSdkVersion') ?: 35) as Integer",
+            "  targetSdkVersion = (findProperty('targetSdkVersion') ?: 35) as Integer",
+            "  kotlinVersion = (findProperty('kotlinVersion') ?: '1.9.25').toString()",
             "}",
             ""
           ].join("\n");
 
-          for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
-            if (fs.existsSync(target)) {
-              let g = fs.readFileSync(target, "utf8");
-              g = g.replace(/1\.9\.24/g, "1.9.25");
-              g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
-              if (!g.includes("compileSdkVersion = 35")) {
-                g = sdkExt + g;
-              }
-              if (/android\s*\{/.test(g) && !/compileSdk\s+35/.test(g) && !/compileSdkVersion\s+35/.test(g)) {
-                g = g.replace(/(android\s*\{)/, "$1\n  compileSdk 35");
-              }
-              fs.writeFileSync(target, g);
+          const rootBuildPath = "android/build.gradle";
+          if (fs.existsSync(rootBuildPath)) {
+            let g = fs.readFileSync(rootBuildPath, "utf8");
+            g = g.replace(/1\.9\.24/g, "1.9.25");
+            g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
+            if (!g.includes("compileSdkVersion = (findProperty('compileSdkVersion')")) {
+              g = rootExt + "\n" + g;
             }
+            fs.writeFileSync(rootBuildPath, g);
+          }
+
+          const appBuildPath = "android/app/build.gradle";
+          if (fs.existsSync(appBuildPath)) {
+            let ag = fs.readFileSync(appBuildPath, "utf8");
+            ag = ag.replace(/1\.9\.24/g, "1.9.25");
+            ag = ag.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
+            if (/android\s*\{/.test(ag) && !/compileSdk\s+35/.test(ag) && !/compileSdkVersion\s+35/.test(ag)) {
+              ag = ag.replace(/(android\s*\{)/, "$1\n  compileSdk 35");
+            }
+            fs.writeFileSync(appBuildPath, ag);
           }
 
           const coreBuildPath = "node_modules/expo-modules-core/android/build.gradle";
@@ -135,7 +145,7 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug -PkotlinVersion=1.9.25 --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug -PkotlinVersion=1.9.25 -PcompileSdkVersion=35 -PtargetSdkVersion=35 -PminSdkVersion=24 -PbuildToolsVersion=35.0.0 --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
