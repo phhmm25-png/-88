@@ -31,18 +31,18 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Force Kotlin 1.9.25 across Android Gradle files
+      - name: Force Kotlin 1.9.25 in Android and Expo modules
         run: |
           node -e '
             const fs = require("fs");
             const path = require("path");
 
-            function walk(dir) {
+            function replaceInDir(dir) {
               if (!fs.existsSync(dir)) return;
               for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
                 const full = path.join(dir, entry.name);
                 if (entry.isDirectory()) {
-                  walk(full);
+                  replaceInDir(full);
                 } else if (/\.(gradle|kts|properties)$/i.test(entry.name)) {
                   let text = fs.readFileSync(full, "utf8");
                   if (text.includes("1.9.24")) {
@@ -53,18 +53,21 @@ jobs:
               }
             }
 
-            walk("android");
+            replaceInDir("android");
+            replaceInDir("node_modules/expo-modules-core");
+            replaceInDir("node_modules/expo");
 
             const propsPath = "android/gradle.properties";
             if (fs.existsSync(propsPath)) {
               let props = fs.readFileSync(propsPath, "utf8");
-              if (!props.includes("kotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck")) {
-                props += "\nkotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24\n";
+              const extra = [
+                "android.kotlinVersion=1.9.25",
+                "kotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24",
+              ].filter((line) => !props.includes(line.split("=")[0]));
+              if (extra.length) {
+                props += "\n" + extra.join("\n") + "\n";
+                fs.writeFileSync(propsPath, props);
               }
-              if (!props.includes("android.kotlinVersion=")) {
-                props += "android.kotlinVersion=1.9.25\n";
-              }
-              fs.writeFileSync(propsPath, props);
             }
           '
 
