@@ -31,22 +31,46 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Force Kotlin 1.9.25 in Android Gradle files
+      - name: Force Kotlin 1.9.25 across Android Gradle files
         run: |
           node -e '
             const fs = require("fs");
-            const files = ["android/build.gradle", "android/gradle.properties", "android/settings.gradle"];
-            for (const f of files) {
-              if (!fs.existsSync(f)) continue;
-              let content = fs.readFileSync(f, "utf8");
-              content = content.replace(/1\.9\.24/g, "1.9.25");
-              fs.writeFileSync(f, content);
+            const path = require("path");
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  walk(full);
+                } else if (/\.(gradle|kts|properties)$/i.test(entry.name)) {
+                  let text = fs.readFileSync(full, "utf8");
+                  if (text.includes("1.9.24")) {
+                    text = text.replace(/1\.9\.24/g, "1.9.25");
+                    fs.writeFileSync(full, text);
+                  }
+                }
+              }
+            }
+
+            walk("android");
+
+            const propsPath = "android/gradle.properties";
+            if (fs.existsSync(propsPath)) {
+              let props = fs.readFileSync(propsPath, "utf8");
+              if (!props.includes("kotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck")) {
+                props += "\nkotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24\n";
+              }
+              if (!props.includes("android.kotlinVersion=")) {
+                props += "android.kotlinVersion=1.9.25\n";
+              }
+              fs.writeFileSync(propsPath, props);
             }
           '
 
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug -Pkotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24 -Pkotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.25
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
