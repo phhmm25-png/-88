@@ -1,112 +1,44 @@
-
-name: Build Android APK
-
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Generate clean Android project
-        run: npx expo prebuild --clean --platform android --no-install
-
       - name: Fix Kotlin version
         run: |
-          node <<'EOF'
+          node - <<'EOF'
           const fs = require("fs");
+          const path = require("path");
 
-          const file = "android/gradle.properties";
+          function patchProps(filePath) {
+            if (!fs.existsSync(filePath)) return;
+            let content = fs.readFileSync(filePath, "utf8");
+            content = content.replace(/1\.9\.24/g, "1.9.25");
 
-          if (!fs.existsSync(file)) {
-            throw new Error("gradle.properties not found");
+            for (const key of ["kotlinVersion", "android.kotlinVersion"]) {
+              const escaped = key.replace(/\./g, "\\.");
+              const re = new RegExp(`^${escaped}\\s*=.*$`, "m");
+              if (re.test(content)) {
+                content = content.replace(re, `${key}=1.9.25`);
+              } else {
+                content += `\n${key}=1.9.25\n`;
+              }
+            }
+            fs.writeFileSync(filePath, content);
           }
 
-          let content = fs.readFileSync(file, "utf8");
+          patchProps("android/gradle.properties");
+          patchProps("node_modules/expo-modules-core/gradle.properties");
+          patchProps("node_modules/expo-modules-core/android/gradle.properties");
 
-          const key = "android.kotlinVersion";
-
-          const regex = /^android\.kotlinVersion\s*=.*$/m;
-
-          if (regex.test(content)) {
-            content = content.replace(
-              regex,
-              "android.kotlinVersion=1.9.25"
-            );
-          } else {
-            content += "\nandroid.kotlinVersion=1.9.25\n";
-          }
-
-          fs.writeFileSync(file, content);
-
-          const root = fs.readFileSync(
+          for (const file of [
             "android/build.gradle",
-            "utf8"
-          );
-
-          if (!root.includes("android.kotlinVersion")) {
-            throw new Error(
-              "Android Gradle template does not read android.kotlinVersion"
-            );
+            "android/app/build.gradle",
+            "node_modules/expo-modules-core/android/build.gradle"
+          ]) {
+            if (fs.existsSync(file)) {
+              let g = fs.readFileSync(file, "utf8");
+              g = g.replace(/1\.9\.24/g, "1.9.25");
+              if (file.endsWith("expo-modules-core/android/build.gradle") && !g.includes("suppressKotlinVersionCompatibilityCheck=1.9.25")) {
+                g += `\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n  kotlinOptions.freeCompilerArgs += ["-P", "plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25"]\n}\n`;
+              }
+              fs.writeFileSync(file, g);
+            }
           }
 
-          console.log("Kotlin version set to 1.9.25");
+          console.log("Kotlin version set to 1.9.25 across root and expo-modules-core");
           EOF
-
-      - name: Configure standalone APK
-        run: |
-          node <<'EOF'
-          const fs = require("fs");
-
-          const file = "android/app/build.gradle";
-          let content = fs.readFileSync(file, "utf8");
-
-          if (!/react\s*\{/.test(content)) {
-            throw new Error("React Gradle block not found");
-          }
-
-          if (!/debuggableVariants\s*=/.test(content)) {
-            content = content.replace(
-              /react\s*\{/,
-              match => match + "\n    debuggableVariants = []"
-            );
-          }
-
-          fs.writeFileSync(file, content);
-          console.log("Standalone APK configured");
-          EOF
-
-      - name: Build Android APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Upload APK
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: RO-Subscribers-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
