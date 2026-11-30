@@ -1,32 +1,74 @@
-      <View style={[styles.actionsRow, rowDir]}>
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => handleRenewCycle(item)}
-        >
-          <Text style={styles.actionBtnText}>{t.renewCycle || 'تجديد دورة'}</Text>
-        </TouchableOpacity>
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  I18nManager,
+  Linking,
+  Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => openEditModal(item)}
-        >
-          <Text style={styles.actionBtnText}>{t.edit || 'تعديل'}</Text>
-        </TouchableOpacity>
+const ACCOUNT_STORAGE_KEY = '@sajjad_ro_active_account_v1';
+const LANG_STORAGE_KEY = '@sajjad_ro_lang_v1';
 
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => handleSendWhatsApp(item)}
-        >
-          <Text style={styles.actionBtnText}>واتساب</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.deleteBtn]}
-          onPress={() => handleDeleteSubscriber(item)}
-        >
-          <Text style={styles.actionBtnText}>{t.delete || 'حذف'}</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-};
+const TRANSLATIONS = {
+  ar: {
+    appName: 'سبورة - محطة سجاد آرو',
+    subtitle: 'إدارة اشتراكات وفلاتر المياه',
+    loginTitle: 'تسجيل الدخول للمحطة',
+    loginDesc: 'أدخل بريدك الإلكتروني لعزل وحفظ بيانات مشتركيك محلياً على الجهاز.',
+    emailLabel: 'البريد الإلكتروني',
+    emailPlaceholder: 'example@gmail.com',
+    stationNameLabel: 'اسم المحطة أو المشغل (اختياري)',
+    stationNamePlaceholder: 'محطة سجاد آرو',
+    loginBtn: 'دخول وحفظ الجلسة',
+    switchAccount: 'تبديل الحساب',
+    searchPlaceholder: 'بحث بالاسم أو رقم الهاتف...',
+    filterAll: 'الكل',
+    filterDue: 'قريب / متأخر',
+    filterDebt: 'عليه دين',
+    totalSubscribers: 'المشتركون',
+    dueSoonCount: 'مستحق / متأخر',
+    totalDebts: 'مجموع الديون',
+    addSubscriber: '+ إضافة مشترك',
+    phoneLabel: 'الهاتف: ',
+    cycleCard: ' | الدورة: ',
+    dayUnit: ' يوم',
+    dueDateLabel: 'موعد التجديد: ',
+    debtLabel: 'الدين: ',
+    currency: ' د.ع',
+    noteLabel: 'ملاحظة: ',
+    overdueShort: 'متأخر ',
+    todayLabel: 'اليوم',
+    remLeft: 'متبقي',
+    dayShort: 'ي',
+    renewCycle: 'تجديد دورة',
+    edit: 'تعديل',
+    whatsapp: 'واتساب',
+    delete: 'حذف',
+    emptyTitle: 'لا يوجد مشتركين مطابقين',
+    emptyDesc: 'أضف مشتركاً جديداً أو غيّر خيار البحث والفلترة.',
+    modalAddTitle: 'إضافة مشترك جديد',
+    modalEditTitle: 'تعديل بيانات المشترك',
+    nameField: 'اسم المشترك',
+    namePlaceholder: 'مثال: أحمد علي',
+    phoneField: 'رقم الهاتف',
+    phonePlaceholder: '07700000000',
+    cycleField: 'مدة الدورة (بالأيام)',
+    cyclePlaceholder: '30',
+    debtField: 'الدين الحالي (د.ع)',
+    debtPlaceholder: '0',
+    dueDateField: 'تاريخ التجديد القادم (YYYY-MM-DD)',
+    dueDatePlaceholder: '2026-12-30',
+    notesField: 'ملاحظات',
+    notesPlaceholder: 'رقم الخزان أو ملاحظة إضافية...',
+    saveBtn
