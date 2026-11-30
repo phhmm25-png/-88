@@ -62,36 +62,3 @@ jobs:
               if (fs.existsSync(target)) {
                 let g = fs.readFileSync(target, "utf8");
                 g = g.replace(/1\.9\.24/g, "1.9.25");
-                if (target === "android/app/build.gradle" && g.includes("react {") && !g.includes("bundleInDebug")) {
-                  g = g.replace(/react\s*\{/, "react {\n    bundleInDebug = true");
-                }
-                if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.24")) {
-                  g += hook;
-                }
-                fs.writeFileSync(target, g);
-              }
-            }
-          '
-
-      - name: Create standalone JS bundle
-        run: |
-          mkdir -p android/app/src/main/assets android/app/src/main/res
-          ENTRY="index.js"
-          [ -f "index.ts" ] && ENTRY="index.ts"
-          [ -f "index.tsx" ] && ENTRY="index.tsx"
-          npx react-native bundle \
-            --platform android \
-            --dev false \
-            --entry-file "$ENTRY" \
-            --bundle-output android/app/src/main/assets/index.android.bundle \
-            --assets-dest android/app/src/main/res
-
-      - name: Build Debug APK
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: subora-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
