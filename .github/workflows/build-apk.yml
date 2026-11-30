@@ -48,7 +48,6 @@ jobs:
           }
 
           const initGradle = [
-            "gradle.startParameter.projectProperties.putIfAbsent('kotlinVersion', '1.9.25')",
             "gradle.beforeProject { project ->",
             "  if (!project.hasProperty('kotlinVersion')) {",
             "    project.ext.set('kotlinVersion', '1.9.25')",
@@ -120,7 +119,7 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug -I init.gradle --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug -I init.gradle -PkotlinVersion=1.9.25 --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
