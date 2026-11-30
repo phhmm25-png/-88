@@ -20,7 +20,7 @@ jobs:
           node-version: "20"
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "17"
@@ -31,16 +31,16 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Configure Kotlin 1.9.25, Compose flag, and bundleInDebug
+      - name: Configure Kotlin 1.9.25 and Compose flag
         run: |
-          node - << 'EOF'
+          node - <<'EOF'
           const fs = require("fs");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
             let props = fs.readFileSync(propsPath, "utf8");
             props = props.replace(/1\.9\.24/g, "1.9.25");
-            if (!props.includes("kotlinVersion=")) {
+            if (!props.includes("kotlinVersion")) {
               props += "\nkotlinVersion=1.9.25\n";
             }
             fs.writeFileSync(propsPath, props);
@@ -51,7 +51,7 @@ jobs:
             "allprojects {",
             "  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {",
             "    kotlinOptions {",
-            "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.24\"]",
+            "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25\"]",
             "    }",
             "  }",
             "}",
@@ -62,10 +62,8 @@ jobs:
             if (fs.existsSync(target)) {
               let g = fs.readFileSync(target, "utf8");
               g = g.replace(/1\.9\.24/g, "1.9.25");
-              if (target === "android/app/build.gradle" && g.includes("react {") && !g.includes("bundleInDebug")) {
-                g = g.replace(/react\s*\{/, "react {\n    bundleInDebug = true");
-              }
-              if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.24")) {
+              g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
+              if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.25")) {
                 g += hook;
               }
               fs.writeFileSync(target, g);
