@@ -75,6 +75,7 @@ jobs:
 
       - name: Create standalone JS bundle via Expo
         run: |
+          npm install --no-save expo-asset
           mkdir -p android/app/src/main/assets android/app/src/main/res
           npx expo export --platform android --output-dir /tmp/subora-export
           BUNDLE_PATH=$(find /tmp/subora-export -type f \( -name "*.hbc" -o -name "*.js" \) | grep -E "bundles|index" | head -n 1)
