@@ -31,9 +31,22 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Align Kotlin version to 1.9.25
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/build.gradle";
+            if (fs.existsSync(p)) {
+              let g = fs.readFileSync(p, "utf8");
+              g = g.replace(/kotlinVersion\s*=\s*["\x27][^"\x27]+["\x27]/g, "kotlinVersion = \"1.9.25\"");
+              g = g.replace(/org\.jetbrains\.kotlin:kotlin-gradle-plugin:1\.9\.24/g, "org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25");
+              fs.writeFileSync(p, g);
+            }
+          '
+
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: chmod +x gradlew && ./gradlew assembleDebug -Pkotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
