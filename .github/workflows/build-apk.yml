@@ -37,6 +37,24 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --clean --platform android
 
+      - name: Diagnose Kotlin and Compose versions
+        run: |
+          echo "=== Searching Kotlin versions ==="
+          grep -RInE "1\.9\.24|1\.9\.25|1\.5\.15|kotlin-gradle-plugin|composeCompiler" android node_modules/expo-modules-core node_modules/expo 2>/dev/null | head -250 || true
+
+          echo "=== Expo modules core build.gradle ==="
+          if [ -f node_modules/expo-modules-core/android/build.gradle ]; then
+            sed -n '1,240p' node_modules/expo-modules-core/android/build.gradle
+          else
+            echo "File not found"
+          fi
+
+          echo "=== Android build.gradle ==="
+          sed -n '1,200p' android/build.gradle
+
+          echo "=== Android settings.gradle ==="
+          sed -n '1,160p' android/settings.gradle
+
       - name: Force Kotlin 1.9.25
         run: |
           node <<'EOF'
@@ -75,8 +93,8 @@ jobs:
       - name: Verify Kotlin version
         run: |
           echo "Checking Kotlin configuration"
-          grep -n "android.kotlinVersion" android/gradle.properties
-          grep -n "kotlinVersion" android/build.gradle
+          grep -n "android.kotlinVersion" android/gradle.properties || true
+          grep -n "kotlinVersion" android/build.gradle || true
 
       - name: Build Android APK
         working-directory: android
