@@ -49,11 +49,28 @@ jobs:
             fs.writeFileSync(propsPath, props);
           }
 
+          const sdkExt = [
+            "ext {",
+            "  compileSdkVersion = 35",
+            "  targetSdkVersion = 35",
+            "  minSdkVersion = 24",
+            "  buildToolsVersion = \"35.0.0\"",
+            "  kotlinVersion = \"1.9.25\"",
+            "}",
+            ""
+          ].join("\n");
+
           for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
             if (fs.existsSync(target)) {
               let g = fs.readFileSync(target, "utf8");
               g = g.replace(/1\.9\.24/g, "1.9.25");
               g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
+              if (!g.includes("compileSdkVersion = 35")) {
+                g = sdkExt + g;
+              }
+              if (/android\s*\{/.test(g) && !/compileSdk\s+35/.test(g) && !/compileSdkVersion\s+35/.test(g)) {
+                g = g.replace(/(android\s*\{)/, "$1\n  compileSdk 35");
+              }
               fs.writeFileSync(target, g);
             }
           }
