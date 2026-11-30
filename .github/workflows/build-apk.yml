@@ -26,15 +26,16 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm install
 
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Patch Expo & Kotlin Gradle files cleanly
+      - name: Configure Kotlin 1.9.25 and Expo Gradle fixes
         run: |
           node - <<'EOF'
           const fs = require("fs");
+          const path = require("path");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
@@ -48,66 +49,60 @@ jobs:
             fs.writeFileSync(propsPath, props);
           }
 
-          function removeBalancedBlock(src, headerRegex) {
-            let out = src;
-            let match;
-            while ((match = headerRegex.exec(out)) !== null) {
-              const startIdx = match.index;
-              const braceStart = out.indexOf("{", startIdx);
-              if (braceStart === -1) break;
-              let depth = 0;
-              let endIdx = -1;
-              for (let i = braceStart; i < out.length; i++) {
-                if (out[i] === "{") depth++;
-                else if (out[i] === "}") {
-                  depth--;
-                  if (depth === 0) {
-                    endIdx = i + 1;
-                    break;
-                  }
-                }
-              }
-              if (endIdx !== -1) {
-                out = out.slice(0, startIdx) + out.slice(endIdx);
-                headerRegex.lastIndex = 0;
-              } else {
-                out = out.slice(0, startIdx);
-                break;
-              }
-            }
-            return out;
-          }
-
           for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
             if (fs.existsSync(target)) {
               let g = fs.readFileSync(target, "utf8");
               g = g.replace(/1\.9\.24/g, "1.9.25");
               g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
-              g = removeBalancedBlock(g, /(?:^|\n)[ \t]*allprojects\s*\{/g);
               fs.writeFileSync(target, g);
             }
+          }
+
+          const coreBuildPath = "node_modules/expo-modules-core/android/build.gradle";
+          if (fs.existsSync(coreBuildPath)) {
+            let cb = fs.readFileSync(coreBuildPath, "utf8");
+            const inject = [
+              "buildscript {",
+              "  ext.kotlinVersion = findProperty('kotlinVersion') ?: '1.9.25'",
+              "  ext.compileSdkVersion = (findProperty('compileSdkVersion') ?: 35) as Integer",
+              "  ext.targetSdkVersion = (findProperty('targetSdkVersion') ?: 35) as Integer",
+              "  ext.minSdkVersion = (findProperty('minSdkVersion') ?: 24) as Integer",
+              "  ext.buildToolsVersion = findProperty('buildToolsVersion') ?: '35.0.0'",
+              "  repositories { google(); mavenCentral(); gradlePluginPortal() }",
+              "  dependencies {",
+              "    classpath('com.android.tools.build:gradle:8.5.2')",
+              "    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25')",
+              "  }",
+              "}",
+              "ext.kotlinVersion = findProperty('kotlinVersion') ?: '1.9.25'",
+              "ext.compileSdkVersion = (findProperty('compileSdkVersion') ?: 35) as Integer",
+              "ext.targetSdkVersion = (findProperty('targetSdkVersion') ?: 35) as Integer",
+              "ext.minSdkVersion = (findProperty('minSdkVersion') ?: 24) as Integer",
+              "ext.buildToolsVersion = findProperty('buildToolsVersion') ?: '35.0.0'",
+              ""
+            ].join("\n");
+            if (!cb.includes("classpath('com.android.tools.build:gradle")) {
+              cb = inject + cb;
+            }
+            fs.writeFileSync(coreBuildPath, cb);
           }
 
           const corePluginPath = "node_modules/expo-modules-core/android/ExpoModuleCorePlugin.gradle";
           if (fs.existsSync(corePluginPath)) {
             let cp = fs.readFileSync(corePluginPath, "utf8");
-            cp = cp.replace(
-              /from\s+components\.release/g,
-              "def relComp = components.findByName('release'); if (relComp != null) { from relComp }"
-            );
-            cp = cp.replace(
-              /components\.release/g,
-              "components.findByName('release')"
-            );
+            cp = cp.replace(/^\s*from\s+components\.release\s*$/gm, "// from components.release");
+            cp = cp.replace(/components\.release/g, "components.findByName(\"release\")");
             fs.writeFileSync(corePluginPath, cp);
           }
 
-          const assetBuildPath = "node_modules/expo-asset/android/build.gradle";
-          if (fs.existsSync(assetBuildPath)) {
-            let ab = fs.readFileSync(assetBuildPath, "utf8");
-            ab = ab.replace(/id\s*\(?['"]expo-module-gradle-plugin['"]\)?/g, "// expo-module-gradle-plugin");
-            ab = ab.replace(/apply\s+plugin:\s*['"]expo-module-gradle-plugin['"]/g, "// expo-module-gradle-plugin");
-            fs.writeFileSync(assetBuildPath, ab);
+          const settingsGradlePath = "android/settings.gradle";
+          if (fs.existsSync(settingsGradlePath)) {
+            let sg = fs.readFileSync(settingsGradlePath, "utf8");
+            const expoGradleDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
+            if (!sg.includes(expoGradleDir) && fs.existsSync(expoGradleDir)) {
+              sg += `\nincludeBuild("${expoGradleDir}")\n`;
+              fs.writeFileSync(settingsGradlePath, sg);
+            }
           }
           EOF
 
