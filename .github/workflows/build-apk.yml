@@ -35,16 +35,28 @@ jobs:
         run: |
           node - <<'EOF'
           const fs = require("fs");
+          const path = require("path");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
             let props = fs.readFileSync(propsPath, "utf8");
             props = props.replace(/1\.9\.24/g, "1.9.25");
-            if (!props.includes("kotlinVersion")) {
+            if (!props.includes("kotlinVersion=")) {
               props += "\nkotlinVersion=1.9.25\n";
             }
             fs.writeFileSync(propsPath, props);
           }
+
+          const initGradle = [
+            "gradle.startParameter.projectProperties.putIfAbsent('kotlinVersion', '1.9.25')",
+            "gradle.beforeProject { project ->",
+            "  if (!project.hasProperty('kotlinVersion')) {",
+            "    project.ext.set('kotlinVersion', '1.9.25')",
+            "  }",
+            "}",
+            ""
+          ].join("\n");
+          fs.writeFileSync("android/init.gradle", initGradle);
 
           const hook = [
             "",
@@ -71,16 +83,6 @@ jobs:
             }
           }
 
-          const coreBuildPath = "node_modules/expo-modules-core/android/build.gradle";
-          if (fs.existsSync(coreBuildPath)) {
-            let cb = fs.readFileSync(coreBuildPath, "utf8");
-            cb = cb.replace(
-              /\bkotlinVersion\b/g,
-              "(project.hasProperty(\"kotlinVersion\") ? project.property(\"kotlinVersion\") : \"1.9.25\")"
-            );
-            fs.writeFileSync(coreBuildPath, cb);
-          }
-
           const corePluginPath = "node_modules/expo-modules-core/android/ExpoModuleCorePlugin.gradle";
           if (fs.existsSync(corePluginPath)) {
             let cp = fs.readFileSync(corePluginPath, "utf8");
@@ -93,6 +95,16 @@ jobs:
               "components.findByName(\"release\")"
             );
             fs.writeFileSync(corePluginPath, cp);
+          }
+
+          const settingsGradlePath = "android/settings.gradle";
+          if (fs.existsSync(settingsGradlePath)) {
+            let sg = fs.readFileSync(settingsGradlePath, "utf8");
+            const expoGradleDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
+            if (!sg.includes(expoGradleDir) && fs.existsSync(expoGradleDir)) {
+              sg += `\nincludeBuild("${expoGradleDir}")\n`;
+              fs.writeFileSync(settingsGradlePath, sg);
+            }
           }
           EOF
 
@@ -108,7 +120,7 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug -I init.gradle --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
