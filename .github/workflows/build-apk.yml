@@ -35,7 +35,6 @@ jobs:
         run: |
           node - <<'EOF'
           const fs = require("fs");
-          const path = require("path");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
@@ -52,32 +51,23 @@ jobs:
             "  if (!project.hasProperty('kotlinVersion')) {",
             "    project.ext.set('kotlinVersion', '1.9.25')",
             "  }",
-            "}",
-            ""
-          ].join("\n");
-          fs.writeFileSync("android/init.gradle", initGradle);
-
-          const hook = [
-            "",
-            "allprojects {",
-            "  ext.kotlinVersion = findProperty(\"kotlinVersion\") ?: \"1.9.25\"",
-            "  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {",
-            "    kotlinOptions {",
-            "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25\"]",
+            "  project.plugins.withId('org.jetbrains.kotlin.android') {",
+            "    project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { task ->",
+            "      task.kotlinOptions {",
+            "        freeCompilerArgs += ['-P', 'plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25']",
+            "      }",
             "    }",
             "  }",
             "}",
             ""
           ].join("\n");
+          fs.writeFileSync("android/init.gradle", initGradle);
 
           for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
             if (fs.existsSync(target)) {
               let g = fs.readFileSync(target, "utf8");
               g = g.replace(/1\.9\.24/g, "1.9.25");
               g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
-              if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.25")) {
-                g += hook;
-              }
               fs.writeFileSync(target, g);
             }
           }
@@ -96,14 +86,12 @@ jobs:
             fs.writeFileSync(corePluginPath, cp);
           }
 
-          const settingsGradlePath = "android/settings.gradle";
-          if (fs.existsSync(settingsGradlePath)) {
-            let sg = fs.readFileSync(settingsGradlePath, "utf8");
-            const expoGradleDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
-            if (!sg.includes(expoGradleDir) && fs.existsSync(expoGradleDir)) {
-              sg += `\nincludeBuild("${expoGradleDir}")\n`;
-              fs.writeFileSync(settingsGradlePath, sg);
-            }
+          const expoAssetBuild = "node_modules/expo-asset/android/build.gradle";
+          if (fs.existsSync(expoAssetBuild)) {
+            let ea = fs.readFileSync(expoAssetBuild, "utf8");
+            ea = ea.replace(/apply plugin:\s*['"]expo-module-gradle-plugin['"]\s*\n?/g, "");
+            ea = ea.replace(/id\s+['"]expo-module-gradle-plugin['"]\s*\n?/g, "");
+            fs.writeFileSync(expoAssetBuild, ea);
           }
           EOF
 
