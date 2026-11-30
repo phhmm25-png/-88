@@ -31,7 +31,7 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Configure Kotlin 1.9.25 and Expo Gradle fixes
+      - name: Configure Kotlin 1.9.25 and Compose flag
         run: |
           node - <<'EOF'
           const fs = require("fs");
@@ -83,22 +83,26 @@ jobs:
           if (fs.existsSync(settingsPath)) {
             let sg = fs.readFileSync(settingsPath, "utf8");
             const pluginDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
-            if (!sg.includes("expo-module-gradle-plugin")) {
-              const snippet = [
-                "",
-                "gradle.settingsEvaluated { settings ->",
-                "  settings.pluginManagement {",
-                "    repositories {",
-                "      gradlePluginPortal()",
-                "      google()",
-                "      mavenCentral()",
-                "      flatDir { dirs '" + pluginDir + "' }",
-                "    }",
+            if (!sg.includes(pluginDir)) {
+              const pmBlock = [
+                "pluginManagement {",
+                "  repositories {",
+                "    gradlePluginPortal()",
+                "    google()",
+                "    mavenCentral()",
+                "    flatDir { dirs '" + pluginDir + "' }",
                 "  }",
                 "}",
                 ""
               ].join("\n");
-              sg = snippet + sg;
+              if (/pluginManagement\s*\{[\s\S]*?repositories\s*\{/.test(sg)) {
+                sg = sg.replace(
+                  /(pluginManagement\s*\{[\s\S]*?repositories\s*\{)/,
+                  "$1\n    flatDir { dirs '" + pluginDir + "' }"
+                );
+              } else {
+                sg = pmBlock + sg;
+              }
               fs.writeFileSync(settingsPath, sg);
             }
           }
