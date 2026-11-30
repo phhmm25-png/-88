@@ -14,7 +14,7 @@ jobs:
   build:
     name: Build RO Android App
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout code
@@ -34,33 +34,56 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Check Expo project
-        run: npx expo --version
-
       - name: Generate Android project
         run: npx expo prebuild --clean --platform android
 
-      - name: Fix Kotlin version
+      - name: Force Kotlin 1.9.25
         run: |
-          find android node_modules \
-            -type f \
-            \( -name "*.gradle" -o -name "*.gradle.kts" -o -name "*.properties" \) \
-            -exec sed -i 's/1\.9\.24/1.9.25/g' {} +
+          node <<'EOF'
+          const fs = require('fs');
 
-          if [ -f android/gradle.properties ]; then
-            if grep -q '^kotlinVersion=' android/gradle.properties; then
-              sed -i 's/^kotlinVersion=.*/kotlinVersion=1.9.25/' android/gradle.properties
-            else
-              echo 'kotlinVersion=1.9.25' >> android/gradle.properties
-            fi
-          fi
+          const file = 'android/gradle.properties';
+          let content = fs.readFileSync(file, 'utf8');
+
+          content = content.replace(
+            /^android\.kotlinVersion=.*$/m,
+            'android.kotlinVersion=1.9.25'
+          );
+
+          if (!content.includes('android.kotlinVersion=')) {
+            content += '\nandroid.kotlinVersion=1.9.25\n';
+          }
+
+          content = content.replace(
+            /^kotlinVersion=.*$/m,
+            'kotlinVersion=1.9.25'
+          );
+
+          fs.writeFileSync(file, content);
+
+          const gradle = 'android/build.gradle';
+
+          if (fs.existsSync(gradle)) {
+            let g = fs.readFileSync(gradle, 'utf8');
+            g = g.replace(/1\.9\.24/g, '1.9.25');
+            fs.writeFileSync(gradle, g);
+          }
+
+          console.log('Kotlin version configured: 1.9.25');
+          EOF
+
+      - name: Verify Kotlin version
+        run: |
+          echo "Checking Kotlin configuration"
+          grep -n "android.kotlinVersion" android/gradle.properties
+          grep -n "kotlinVersion" android/build.gradle
 
       - name: Build Android APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug \
-            -PkotlinVersion=1.9.25 \
+            -Pandroid.kotlinVersion=1.9.25 \
             --no-daemon
 
       - name: Upload APK
