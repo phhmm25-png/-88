@@ -1,53 +1,78 @@
-name: Build Android APK
+import React, { useEffect, useState } from "react";
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+const AUTH_EMAIL_KEY = "subora_user_email";
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+// دالة مساعدة لتوليد مفتاح تخزين خاص بكل إيميل حتى تتزامن بيانات كل حساب وحدها
+export function getUserStorageKey(email: string, suffix: string) {
+  const cleanEmail = email.trim().toLowerCase();
+  return `subora_${cleanEmail}_${suffix}`;
+}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
+export function EmailGate({
+  onAuthenticated,
+}: {
+  onAuthenticated: (email: string) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
 
-      - name: Install dependencies
-        run: npm install
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = email.trim().toLowerCase();
 
-      - name: Install EAS CLI
-        run: npm install -g eas-cli
+    if (!trimmed || !trimmed.includes("@") || !trimmed.includes(".")) {
+      setError("اكتب إيميل صحيح حتى تكدر تدخل وتزامن المشتركين");
+      return;
+    }
 
-      - name: Setup Expo
-        uses: expo/expo-github-action@v8
-        with:
-          expo-cache: true
+    try {
+      localStorage.setItem(AUTH_EMAIL_KEY, trimmed);
+      // تهيئة قائمة مشتركين فارغة إذا كان هذا أول دخول لهذا الإيميل
+      const subscribersKey = getUserStorageKey(trimmed, "subscribers");
+      if (!localStorage.getItem(subscribersKey)) {
+        localStorage.setItem(subscribersKey, JSON.stringify([]));
+      }
+    } catch {
+      // تجاهل خطأ التخزين إذا لم يكن متاحاً
+    }
 
-      - name: Build Android APK
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          npx expo install expo-asset expo-build-properties
-          node -e '
-            const fs = require("fs");
-            const appJsonPath = "app.json";
-            const raw = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
-            const expo = raw.expo || raw;
-            expo.plugins = expo.plugins || [];
-            const hasBuildProps = expo.plugins.some(p => Array.isArray(p) && p[0] === "expo-build-properties");
-            if (!hasBuildProps) {
-              expo.plugins.push([
-                "expo-build-properties",
-                { android: { kotlinVersion: "1.9.25" } }
-              ]);
-            }
-            fs.writeFileSync(appJsonPath, JSON.stringify(raw, null, 2));
-          '
-          eas init --account ali7690 --non-interactive --force
-          eas build --platform android --profile preview --non-interactive
+    setError("");
+    onAuthenticated(trimmed);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4" dir="rtl">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-md rounded-2xl border p-6 space-y-4"
+      >
+        <h1 className="text-xl font-bold">تسجيل الدخول إلى Subora</h1>
+        <p className="text-sm opacity-80">
+          سجّل إيميلك أولاً حتى نبدأ صفحة نظيفة ونربط مزامنة المشتركين بحسابك.
+        </p>
+
+        <div className="space-y-1">
+          <label className="block text-sm font-medium">البريد الإلكتروني</label>
+          <input
+            type="email"
+            dir="ltr"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+            className="w-full rounded-xl border px-3 py-2 text-left"
+            required
+          />
+        </div>
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <button
+          type="submit"
+          className="w-full rounded-xl py-2.5 font-semibold border"
+        >
+          دخول وبدء المزامنة
+        </button>
+      </form>
+    </div>
+  );
+}
