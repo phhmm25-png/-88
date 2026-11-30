@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
-  I18nManager,
   Linking,
   Modal,
   Platform,
@@ -71,4 +70,8 @@ const TRANSLATIONS = {
     dueDatePlaceholder: '2026-12-30',
     notesField: 'ملاحظات',
     notesPlaceholder: 'رقم الخزان أو ملاحظة إضافية...',
-    saveBtn
+    saveBtn: 'حفظ',
+    cancelBtn: 'إلغاء',
+    renewTitle: 'تجديد دورة الاشتراك',
+    renewHint: 'سيتم تمديد موعد التجديد حسب مدة الدورة، ويمكنك تحديث مبلغ الدين.',
+    newDebtField: 'مبلغ الدين بعد التجديد (د.ع)',
