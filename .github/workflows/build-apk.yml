@@ -12,7 +12,9 @@ permissions:
 
 jobs:
   build:
+    name: Build RO Android App
     runs-on: ubuntu-latest
+    timeout-minutes: 40
 
     steps:
       - name: Checkout code
@@ -22,7 +24,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: npm
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -31,59 +32,28 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
-      - name: Generate clean Android project
-        run: npx expo prebuild --platform android --clean
+      - name: Check Expo project
+        run: npx expo --version
+
+      - name: Generate Android project
+        run: npx expo prebuild --clean --platform android
 
       - name: Fix Kotlin version
         run: |
-          node <<'EOF'
-          const fs = require("fs");
+          find android node_modules \
+            -type f \
+            \( -name "*.gradle" -o -name "*.gradle.kts" -o -name "*.properties" \) \
+            -exec sed -i 's/1\.9\.24/1.9.25/g' {} +
 
-          const file = "android/gradle.properties";
-
-          let props = fs.existsSync(file)
-            ? fs.readFileSync(file, "utf8")
-            : "";
-
-          function setProperty(key, value) {
-            const re = new RegExp("^\\s*" + key + "\\s*=.*$", "m");
-            if (re.test(props)) {
-              props = props.replace(re, key + "=" + value);
-            } else {
-              props += "\n" + key + "=" + value;
-            }
-          }
-
-          setProperty("kotlinVersion", "1.9.25");
-          setProperty("android.kotlinVersion", "1.9.25");
-
-          props += "\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g\n";
-
-          fs.writeFileSync(file, props);
-
-          const gradle = "android/build.gradle";
-
-          if (fs.existsSync(gradle)) {
-            let content = fs.readFileSync(gradle, "utf8");
-            content = content.replace(/1\.9\.24/g, "1.9.25");
-            fs.writeFileSync(gradle, content);
-          }
-
-          const core = "node_modules/expo-modules-core/android/build.gradle";
-
-          if (fs.existsSync(core)) {
-            let content = fs.readFileSync(core, "utf8");
-            content = content.replace(/1\.9\.24/g, "1.9.25");
-            fs.writeFileSync(core, content);
-          }
-          EOF
-
-      - name: Verify Kotlin configuration
-        run: |
-          grep -n "kotlinVersion" android/gradle.properties
-          grep -n "1.9.24" android/build.gradle || true
+          if [ -f android/gradle.properties ]; then
+            if grep -q '^kotlinVersion=' android/gradle.properties; then
+              sed -i 's/^kotlinVersion=.*/kotlinVersion=1.9.25/' android/gradle.properties
+            else
+              echo 'kotlinVersion=1.9.25' >> android/gradle.properties
+            fi
+          fi
 
       - name: Build Android APK
         working-directory: android
@@ -91,7 +61,6 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug \
             -PkotlinVersion=1.9.25 \
-            -Pandroid.kotlinVersion=1.9.25 \
             --no-daemon
 
       - name: Upload APK
@@ -100,3 +69,4 @@ jobs:
           name: sajjad-ro-app
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
