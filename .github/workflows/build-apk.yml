@@ -32,21 +32,58 @@ jobs:
       - name: Generate clean Android project
         run: npx expo prebuild --clean --platform android --no-install
 
-      - name: Configure standalone Debug APK
+      - name: Fix Kotlin version
+        run: |
+          node <<'EOF'
+          const fs = require("fs");
+
+          const file = "android/gradle.properties";
+
+          if (!fs.existsSync(file)) {
+            throw new Error("gradle.properties not found");
+          }
+
+          let content = fs.readFileSync(file, "utf8");
+
+          const key = "android.kotlinVersion";
+
+          const regex = /^android\.kotlinVersion\s*=.*$/m;
+
+          if (regex.test(content)) {
+            content = content.replace(
+              regex,
+              "android.kotlinVersion=1.9.25"
+            );
+          } else {
+            content += "\nandroid.kotlinVersion=1.9.25\n";
+          }
+
+          fs.writeFileSync(file, content);
+
+          const root = fs.readFileSync(
+            "android/build.gradle",
+            "utf8"
+          );
+
+          if (!root.includes("android.kotlinVersion")) {
+            throw new Error(
+              "Android Gradle template does not read android.kotlinVersion"
+            );
+          }
+
+          console.log("Kotlin version set to 1.9.25");
+          EOF
+
+      - name: Configure standalone APK
         run: |
           node <<'EOF'
           const fs = require("fs");
 
           const file = "android/app/build.gradle";
-
-          if (!fs.existsSync(file)) {
-            throw new Error("Android app/build.gradle not found");
-          }
-
           let content = fs.readFileSync(file, "utf8");
 
           if (!/react\s*\{/.test(content)) {
-            throw new Error("React Gradle configuration not found");
+            throw new Error("React Gradle block not found");
           }
 
           if (!/debuggableVariants\s*=/.test(content)) {
@@ -57,8 +94,7 @@ jobs:
           }
 
           fs.writeFileSync(file, content);
-
-          console.log("Standalone APK configuration completed.");
+          console.log("Standalone APK configured");
           EOF
 
       - name: Build Android APK
@@ -68,6 +104,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: RO-Subscribers-APK
