@@ -31,57 +31,46 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Force Kotlin 1.9.25 across project
+      - name: Configure Kotlin 1.9.25 and Compose flag in Gradle
         run: |
           node -e '
             const fs = require("fs");
-            const path = require("path");
-
-            const roots = ["android", "node_modules/expo-modules-core", "node_modules/expo"];
-            let changedFiles = 0;
-
-            function scan(dir) {
-              if (!fs.existsSync(dir)) return;
-              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-                const full = path.join(dir, entry.name);
-                if (entry.isDirectory()) {
-                  scan(full);
-                } else if (/\.(gradle|kts|properties|json)$/i.test(entry.name)) {
-                  const raw = fs.readFileSync(full, "utf8");
-                  if (raw.includes("1.9.24")) {
-                    const updated = raw.replace(/1\.9\.24/g, "1.9.25");
-                    fs.writeFileSync(full, updated);
-                    changedFiles++;
-                  }
-                }
-              }
-            }
-
-            for (const r of roots) scan(r);
-            console.log("Updated files with 1.9.24 -> 1.9.25:", changedFiles);
 
             const propsPath = "android/gradle.properties";
             if (fs.existsSync(propsPath)) {
               let props = fs.readFileSync(propsPath, "utf8");
-              props = props.replace(/kotlinVersion\s*=\s*1\.9\.24/g, "kotlinVersion=1.9.25");
+              props = props.replace(/1\.9\.24/g, "1.9.25");
               if (!props.includes("kotlinVersion=")) {
                 props += "\nkotlinVersion=1.9.25\n";
               }
-              if (!props.includes("suppressKotlinVersionCompatibilityCheck")) {
-                props += "kotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24\n";
-              }
               fs.writeFileSync(propsPath, props);
+            }
+
+            const hook = `
+allprojects {
+  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    kotlinOptions {
+      freeCompilerArgs += ["-P", "plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.24"]
+    }
+  }
+}
+`;
+
+            for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
+              if (fs.existsSync(target)) {
+                let g = fs.readFileSync(target, "utf8");
+                g = g.replace(/1\.9\.24/g, "1.9.25");
+                if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.24")) {
+                  g += "\n" + hook + "\n";
+                }
+                fs.writeFileSync(target, g);
+              }
             }
           '
 
       - name: Build Debug APK
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug \
-            -PkotlinVersion=1.9.25 \
-            -Pkotlin.compiler.extension.compose.suppressKotlinVersionCompatibilityCheck=1.9.24 \
-            --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
