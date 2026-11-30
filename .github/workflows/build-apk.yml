@@ -61,4 +61,4 @@ jobs:
             for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
               if (fs.existsSync(target)) {
                 let g = fs.readFileSync(target, "utf8");
-                g = g.replace(/1\.9\.24/g, "1.9.25");
+                g = g.replace(/1\.9\.24/g, "1.9.25"); 
