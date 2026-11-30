@@ -33,32 +33,61 @@ jobs:
 
       - name: Configure Kotlin 1.9.25, Compose flag, and bundleInDebug
         run: |
-          node -e '
-            const fs = require("fs");
+          node - << 'EOF'
+          const fs = require("fs");
 
-            const propsPath = "android/gradle.properties";
-            if (fs.existsSync(propsPath)) {
-              let props = fs.readFileSync(propsPath, "utf8");
-              props = props.replace(/1\.9\.24/g, "1.9.25");
-              if (!props.includes("kotlinVersion=")) {
-                props += "\nkotlinVersion=1.9.25\n";
-              }
-              fs.writeFileSync(propsPath, props);
+          const propsPath = "android/gradle.properties";
+          if (fs.existsSync(propsPath)) {
+            let props = fs.readFileSync(propsPath, "utf8");
+            props = props.replace(/1\.9\.24/g, "1.9.25");
+            if (!props.includes("kotlinVersion=")) {
+              props += "\nkotlinVersion=1.9.25\n";
             }
+            fs.writeFileSync(propsPath, props);
+          }
 
-            const hook = [
-              "",
-              "allprojects {",
-              "  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {",
-              "    kotlinOptions {",
-              "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.24\"]",
-              "    }",
-              "  }",
-              "}",
-              ""
-            ].join("\n");
+          const hook = [
+            "",
+            "allprojects {",
+            "  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {",
+            "    kotlinOptions {",
+            "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.24\"]",
+            "    }",
+            "  }",
+            "}",
+            ""
+          ].join("\n");
 
-            for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
-              if (fs.existsSync(target)) {
-                let g = fs.readFileSync(target, "utf8");
-                g = g.replace(/1\.9\.24/g, "1.9.25"); 
+          for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
+            if (fs.existsSync(target)) {
+              let g = fs.readFileSync(target, "utf8");
+              g = g.replace(/1\.9\.24/g, "1.9.25");
+              if (target === "android/app/build.gradle" && g.includes("react {") && !g.includes("bundleInDebug")) {
+                g = g.replace(/react\s*\{/, "react {\n    bundleInDebug = true");
+              }
+              if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.24")) {
+                g += hook;
+              }
+              fs.writeFileSync(target, g);
+            }
+          }
+          EOF
+
+      - name: Create standalone JS bundle via Expo
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res
+          npx expo export --platform android --output-dir /tmp/subora-export
+          BUNDLE_PATH=$(find /tmp/subora-export -type f \( -name "*.hbc" -o -name "*.js" \) | grep -E "bundles|index" | head -n 1)
+          [ -z "$BUNDLE_PATH" ] && BUNDLE_PATH=$(find /tmp/subora-export -type f \( -name "*.hbc" -o -name "*.js" \) | head -n 1)
+          cp "$BUNDLE_PATH" android/app/src/main/assets/index.android.bundle
+          [ -d "/tmp/subora-export/assets" ] && cp -r /tmp/subora-export/assets/* android/app/src/main/res/ 2>/dev/null || true
+
+      - name: Build Debug APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: subora-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
