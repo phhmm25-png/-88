@@ -31,107 +31,57 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Configure Kotlin 1.9.25, Compose flag, and Expo Gradle fixes
+      - name: Configure Kotlin 1.9.25 and Compose flag
         run: |
           node - <<'EOF'
           const fs = require("fs");
-          const path = require("path");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
             let props = fs.readFileSync(propsPath, "utf8");
             props = props.replace(/1\.9\.24/g, "1.9.25");
-            if (!props.includes("kotlinVersion=")) {
+            if (!/kotlinVersion\s*=/.test(props)) {
               props += "\nkotlinVersion=1.9.25\n";
             }
             fs.writeFileSync(propsPath, props);
           }
 
-          const initGradle = [
-            "gradle.beforeProject { project ->",
-            "  if (!project.hasProperty('kotlinVersion')) {",
-            "    project.ext.set('kotlinVersion', '1.9.25')",
-            "  }",
-            "  if (!project.hasProperty('compileSdkVersion')) {",
-            "    project.ext.set('compileSdkVersion', 35)",
-            "  }",
-            "  if (!project.hasProperty('targetSdkVersion')) {",
-            "    project.ext.set('targetSdkVersion', 35)",
-            "  }",
-            "  if (!project.hasProperty('minSdkVersion')) {",
-            "    project.ext.set('minSdkVersion', 24)",
-            "  }",
-            "  if (!project.hasProperty('buildToolsVersion')) {",
-            "    project.ext.set('buildToolsVersion', '35.0.0')",
-            "  }",
-            "  project.tasks.configureEach { task ->",
-            "    if (task.name.toLowerCase().contains('compile') && task.name.toLowerCase().contains('kotlin')) {",
-            "      try {",
-            "        task.kotlinOptions.freeCompilerArgs += ['-P', 'plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25']",
-            "      } catch (ignored) {}",
+          const hook = [
+            "",
+            "allprojects {",
+            "  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {",
+            "    kotlinOptions {",
+            "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25\"]",
             "    }",
             "  }",
             "}",
             ""
           ].join("\n");
-          fs.writeFileSync("android/init.gradle", initGradle);
 
           for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
             if (fs.existsSync(target)) {
               let g = fs.readFileSync(target, "utf8");
               g = g.replace(/1\.9\.24/g, "1.9.25");
               g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
+              if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.25")) {
+                g += hook;
+              }
               fs.writeFileSync(target, g);
             }
-          }
-
-          const coreBuildPath = "node_modules/expo-modules-core/android/build.gradle";
-          if (fs.existsSync(coreBuildPath)) {
-            let cb = fs.readFileSync(coreBuildPath, "utf8");
-            const inject = [
-              "buildscript {",
-              "  ext.kotlinVersion = findProperty('kotlinVersion') ?: '1.9.25'",
-              "  ext.compileSdkVersion = (findProperty('compileSdkVersion') ?: 35) as Integer",
-              "  ext.targetSdkVersion = (findProperty('targetSdkVersion') ?: 35) as Integer",
-              "  ext.minSdkVersion = (findProperty('minSdkVersion') ?: 24) as Integer",
-              "  ext.buildToolsVersion = findProperty('buildToolsVersion') ?: '35.0.0'",
-              "  repositories { google(); mavenCentral(); gradlePluginPortal() }",
-              "  dependencies {",
-              "    classpath('com.android.tools.build:gradle:8.5.2')",
-              "    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25')",
-              "  }",
-              "}",
-              "ext.kotlinVersion = findProperty('kotlinVersion') ?: '1.9.25'",
-              "ext.compileSdkVersion = (findProperty('compileSdkVersion') ?: 35) as Integer",
-              "ext.targetSdkVersion = (findProperty('targetSdkVersion') ?: 35) as Integer",
-              "ext.minSdkVersion = (findProperty('minSdkVersion') ?: 24) as Integer",
-              "ext.buildToolsVersion = findProperty('buildToolsVersion') ?: '35.0.0'",
-              ""
-            ].join("\n");
-            if (!cb.includes("classpath('com.android.tools.build:gradle")) {
-              cb = inject + cb;
-            }
-            fs.writeFileSync(coreBuildPath, cb);
           }
 
           const corePluginPath = "node_modules/expo-modules-core/android/ExpoModuleCorePlugin.gradle";
           if (fs.existsSync(corePluginPath)) {
             let cp = fs.readFileSync(corePluginPath, "utf8");
-            cp = cp.replace(/components\.release/g, "components.findByName('release')");
-            cp = cp.replace(/components\['release'\]/g, "components.findByName('release')");
-            cp = cp.replace(/components\["release"\]/g, "components.findByName('release')");
-            cp = cp.replace(/from\s+components\.findByName\('release'\)/g, "def comp = components.findByName('release'); if (comp != null) { from comp }");
+            cp = cp.replace(
+              /from\s+components\.release/g,
+              "from components.findByName(\"release\") ?: components.findByName(\"default\")"
+            );
+            cp = cp.replace(
+              /components\.release/g,
+              "components.findByName(\"release\")"
+            );
             fs.writeFileSync(corePluginPath, cp);
-          }
-
-          const settingsGradlePath = "android/settings.gradle";
-          if (fs.existsSync(settingsGradlePath)) {
-            let sg = fs.readFileSync(settingsGradlePath, "utf8");
-            const expoGradleDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
-            if (!sg.includes(expoGradleDir) && fs.existsSync(expoGradleDir)) {
-              sg += `\nincludeBuild("${expoGradleDir}")\n`;
-              fs.writeFileSync(settingsGradlePath, sg);
-            }
           }
           EOF
 
@@ -147,7 +97,7 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug -I init.gradle -PkotlinVersion=1.9.25 --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug -PkotlinVersion=1.9.25 --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
