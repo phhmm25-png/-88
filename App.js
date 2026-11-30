@@ -57,11 +57,11 @@ export default function App() {
         const parsed = JSON.parse(raw);
         setSubscribers(Array.isArray(parsed) ? parsed : []);
       } else {
+        setSubscribers([]);
+      }
     } catch (err) {
       console.log('Load subscribers error:', err);
       setSubscribers([]);
-    }
-  };
 
   const persistSubscribers = async (nextList, targetEmail = account?.email) => {
     setSubscribers(nextList);
