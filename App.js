@@ -784,3 +784,218 @@ const styles = StyleSheet.create({
   },
   warnText: {
     color: '#f59e0b',
+  },
+  dangerText: {
+    color: '#f87171',
+  },
+  searchAddRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    gap: 8,
+    alignItems: 'center',
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#1f2937',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    color: '#f8fafc',
+    fontSize: 13,
+  },
+  addBtn: {
+    backgroundColor: '#0284c7',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  addBtnText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  filterRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#1f2937',
+  },
+  filterChipActive: {
+    backgroundColor: '#0f766e',
+    borderColor: '#2dd4bf',
+  },
+  filterChipText: {
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  filterChipTextActive: {
+    color: '#ffffff',
+  },
+  listContent: {
+    padding: 14,
+    paddingBottom: 32,
+    gap: 10,
+  },
+  card: {
+    backgroundColor: '#111827',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#1f2937',
+  },
+  cardHeader: {
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  cardHeaderText: {
+    flex: 1,
+  },
+  subName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#f8fafc',
+  },
+  subMeta: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 3,
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  badgeOk: {
+    backgroundColor: '#064e3b',
+  },
+  badgeWarn: {
+    backgroundColor: '#78350f',
+  },
+  badgeDanger: {
+    backgroundColor: '#7f1d1d',
+  },
+  badgeText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  infoRow: {
+    marginTop: 10,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  infoText: {
+    fontSize: 12,
+    color: '#cbd5e1',
+  },
+  debtText: {
+    fontSize: 12,
+    color: '#94a3b8',
+    fontWeight: '600',
+  },
+  debtActive: {
+    color: '#f87171',
+    fontWeight: '700',
+  },
+  notesText: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 6,
+  },
+  actionsRow: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#1f2937',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  actionBtn: {
+    backgroundColor: '#1e293b',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  deleteBtn: {
+    backgroundColor: '#450a0a',
+    borderColor: '#991b1b',
+  },
+  actionBtnText: {
+    color: '#f1f5f9',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  emptyBox: {
+    paddingVertical: 48,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#cbd5e1',
+  },
+  emptyDesc: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 4,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  modalCard: {
+    backgroundColor: '#111827',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#334155',
+    maxHeight: '88%',
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#f8fafc',
+    marginBottom: 6,
+  },
+  modalActions: {
+    marginTop: 16,
+    gap: 10,
+  },
+  primaryBtnFlex: {
+    flex: 1,
+    backgroundColor: '#0284c7',
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  secondaryBtnFlex: {
+    flex: 1,
+    backgroundColor: '#1e293b',
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  secondaryBtnText: {
+    color: '#e2e8f0',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});
