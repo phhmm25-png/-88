@@ -31,10 +31,11 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Configure Kotlin 1.9.25 and Compose flag
+      - name: Configure Kotlin 1.9.25, Compose flag, and Expo Gradle fixes
         run: |
           node - <<'EOF'
           const fs = require("fs");
+          const path = require("path");
 
           const propsPath = "android/gradle.properties";
           if (fs.existsSync(propsPath)) {
@@ -67,6 +68,30 @@ jobs:
                 g += hook;
               }
               fs.writeFileSync(target, g);
+            }
+          }
+
+          const corePluginPath = "node_modules/expo-modules-core/android/ExpoModuleCorePlugin.gradle";
+          if (fs.existsSync(corePluginPath)) {
+            let cp = fs.readFileSync(corePluginPath, "utf8");
+            cp = cp.replace(
+              /from\s+components\.release/g,
+              "from components.findByName(\"release\") ?: components.findByName(\"default\")"
+            );
+            cp = cp.replace(
+              /components\.release/g,
+              "components.findByName(\"release\")"
+            );
+            fs.writeFileSync(corePluginPath, cp);
+          }
+
+          const settingsGradlePath = "android/settings.gradle";
+          if (fs.existsSync(settingsGradlePath)) {
+            let sg = fs.readFileSync(settingsGradlePath, "utf8");
+            const expoGradleDir = path.resolve("node_modules/expo-modules-core/android").replace(/\\/g, "/");
+            if (!sg.includes("expo-modules-core") && fs.existsSync(expoGradleDir)) {
+              sg += `\nincludeBuild("${expoGradleDir}")\n`;
+              fs.writeFileSync(settingsGradlePath, sg);
             }
           }
           EOF
