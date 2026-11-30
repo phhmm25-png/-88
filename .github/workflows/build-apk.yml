@@ -48,29 +48,42 @@ jobs:
             fs.writeFileSync(propsPath, props);
           }
 
-          const composeArg = '-P","plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.25"';
-          const hook = [
-            "",
-            "allprojects {",
-            "  tasks.configureEach { task ->",
-            "    if (task.name.toLowerCase().contains('compile') && task.name.toLowerCase().contains('kotlin')) {",
-            "      try {",
-            "        task.kotlinOptions.freeCompilerArgs += [" + composeArg + "]",
-            "      } catch (ignored) {}",
-            "    }",
-            "  }",
-            "}",
-            ""
-          ].join("\n");
+          function removeBalancedBlock(src, headerRegex) {
+            let out = src;
+            let match;
+            while ((match = headerRegex.exec(out)) !== null) {
+              const startIdx = match.index;
+              const braceStart = out.indexOf("{", startIdx);
+              if (braceStart === -1) break;
+              let depth = 0;
+              let endIdx = -1;
+              for (let i = braceStart; i < out.length; i++) {
+                if (out[i] === "{") depth++;
+                else if (out[i] === "}") {
+                  depth--;
+                  if (depth === 0) {
+                    endIdx = i + 1;
+                    break;
+                  }
+                }
+              }
+              if (endIdx !== -1) {
+                out = out.slice(0, startIdx) + out.slice(endIdx);
+                headerRegex.lastIndex = 0;
+              } else {
+                out = out.slice(0, startIdx);
+                break;
+              }
+            }
+            return out;
+          }
 
           for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
             if (fs.existsSync(target)) {
               let g = fs.readFileSync(target, "utf8");
               g = g.replace(/1\.9\.24/g, "1.9.25");
               g = g.replace(/^\s*bundleInDebug\s*=.*\n?/gm, "");
-              if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.25")) {
-                g += hook;
-              }
+              g = removeBalancedBlock(g, /(?:^|\n)[ \t]*allprojects\s*\{/g);
               fs.writeFileSync(target, g);
             }
           }
