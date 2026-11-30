@@ -46,22 +46,24 @@ jobs:
               fs.writeFileSync(propsPath, props);
             }
 
-            const hook = `
-allprojects {
-  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-    kotlinOptions {
-      freeCompilerArgs += ["-P", "plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.24"]
-    }
-  }
-}
-`;
+            const hook = [
+              "",
+              "allprojects {",
+              "  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {",
+              "    kotlinOptions {",
+              "      freeCompilerArgs += [\"-P\", \"plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=1.9.24\"]",
+              "    }",
+              "  }",
+              "}",
+              ""
+            ].join("\n");
 
             for (const target of ["android/build.gradle", "android/app/build.gradle"]) {
               if (fs.existsSync(target)) {
                 let g = fs.readFileSync(target, "utf8");
                 g = g.replace(/1\.9\.24/g, "1.9.25");
                 if (!g.includes("suppressKotlinVersionCompatibilityCheck=1.9.24")) {
-                  g += "\n" + hook + "\n";
+                  g += hook;
                 }
                 fs.writeFileSync(target, g);
               }
